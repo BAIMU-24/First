@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ADIR · Agentic Data Intelligence Runtime</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#0d0d0d;--ink2:#2a2a2a;--ink3:#5a5a5a;--ink4:#9a9a9a;
+  --paper:#f5f2eb;--paper2:#ede9df;--paper3:#e2ddd1;
+  --accent:#c8410a;--accent-pale:#fae8df;
+  --blue:#1a4fa0;--blue-pale:#dde8f8;
+  --green:#1a6640;--green-pale:#d8f0e4;
+  --purple:#6b2d8b;--purple-pale:#f0e8f8;
+  --orange:#b86000;--orange-pale:#fdf0de;
+  --red:#b91c1c;--red-pale:#fde8e8;
+  --cyan:#0e6e6e;--cyan-pale:#daf5f5;
+  --border:#c8c2b2;--border2:#a8a296;
+  --mono:'Space Mono',monospace;--sans:'Noto Sans SC',sans-serif;
+}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);min-height:100vh;display:flex;flex-direction:column}
+body::after{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");pointer-events:none;z-index:9999;opacity:.4}
+
+.header{border-bottom:2px solid var(--ink);padding:0 20px;display:flex;align-items:stretch;background:var(--paper);position:sticky;top:0;z-index:100}
+.brand{display:flex;flex-direction:column;justify-content:center;padding:8px 16px 8px 0;border-right:1px solid var(--border);flex-shrink:0}
+.brand-title{font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.brand-sub{font-family:var(--mono);font-size:8px;color:var(--accent);letter-spacing:.08em;margin-top:2px}
+.brand-v{display:inline-block;font-family:var(--mono);font-size:7px;background:var(--accent);color:var(--paper);padding:2px 5px;margin-top:3px;letter-spacing:.06em}
+.pipe-bar{display:flex;align-items:stretch;flex:1;overflow-x:auto}
+.pn{display:flex;align-items:center;gap:4px;padding:0 8px;font-family:var(--mono);font-size:7px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink4);border-right:1px solid var(--border);white-space:nowrap;transition:all .3s}
+.pn:last-child{border-right:none}
+.pn.active{color:var(--accent);background:var(--accent-pale)}
+.pn.done{color:var(--green);background:var(--green-pale)}
+.pn.retry{color:var(--orange);background:var(--orange-pale)}
+.hdr-right{display:flex;align-items:center;gap:8px;padding:0 0 0 14px;border-left:1px solid var(--border);margin-left:auto;flex-shrink:0}
+.api-lbl{font-family:var(--mono);font-size:8px;color:var(--ink4);letter-spacing:.06em;text-transform:uppercase}
+.api-in{width:170px;padding:6px 8px;border:1.5px solid var(--border2);background:var(--paper2);color:var(--ink);font-family:var(--mono);font-size:10px;outline:none;transition:border-color .2s}
+.api-in:focus{border-color:var(--accent)}
+
+.main{flex:1;display:grid;grid-template-columns:240px 1fr}
+.left{border-right:2px solid var(--ink);display:flex;flex-direction:column;background:var(--paper2);overflow-y:auto}
+.right{display:flex;flex-direction:column;overflow-y:auto}
+
+.phd{padding:10px 12px 6px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:7px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink4)}
+.upload-z{margin:10px;border:2px dashed var(--border2);padding:14px 10px;text-align:center;cursor:pointer;transition:all .2s;background:var(--paper)}
+.upload-z:hover,.upload-z.drag{border-color:var(--accent);background:var(--accent-pale)}
+.up-icon{font-size:20px;display:block;margin-bottom:4px;opacity:.35}
+.up-txt{font-family:var(--mono);font-size:8px;color:var(--ink3);line-height:1.5}
+.up-txt strong{color:var(--accent)}
+.up-fmt{font-family:var(--mono);font-size:7px;color:var(--ink4);margin-top:3px}
+#fi{display:none}
+.finfo{margin:0 10px 10px;padding:7px 9px;background:var(--green-pale);border:1px solid var(--green);display:none}
+.finfo.show{display:block}
+.fname{font-family:var(--mono);font-size:9px;font-weight:700;color:var(--green);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fmeta{font-family:var(--mono);font-size:8px;color:var(--ink3);margin-top:2px}
+.schema-list{max-height:130px;overflow-y:auto;padding:0 10px 6px}
+.si{display:flex;align-items:center;gap:5px;padding:3px 0;border-bottom:1px solid var(--border);font-size:9px}
+.si:last-child{border-bottom:none}
+.ct{font-family:var(--mono);font-size:6px;padding:1px 4px;flex-shrink:0}
+.ct.num{background:var(--blue-pale);color:var(--blue)}
+.ct.str{background:var(--green-pale);color:var(--green)}
+.ct.date{background:var(--accent-pale);color:var(--accent)}
+.cn{flex:1;color:var(--ink2);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs{font-family:var(--mono);font-size:7px;color:var(--ink4);max-width:50px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.mem-panel{margin:0 10px 6px;border:1.5px solid var(--purple);overflow:hidden;font-family:var(--mono);font-size:7px}
+.mem-hd{background:var(--purple);color:var(--paper);padding:4px 7px;letter-spacing:.08em;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
+.mem-hd .mem-ct{background:rgba(255,255,255,.2);padding:1px 5px;border-radius:2px}
+.mem-body{max-height:90px;overflow-y:auto;padding:5px 7px;line-height:1.5;color:var(--ink3)}
+.mem-entry{border-bottom:1px dashed var(--border);padding:2px 0}
+.mem-entry:last-child{border-bottom:none}
+.mem-entry .mem-agent{color:var(--purple);font-weight:700}
+.mem-entry .mem-key{color:var(--blue)}
+
+.msg-panel{margin:0 10px 6px;border:1.5px solid var(--orange);overflow:hidden;font-family:var(--mono);font-size:7px}
+.msg-hd{background:var(--orange);color:var(--paper);padding:4px 7px;letter-spacing:.08em;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
+.msg-hd .msg-ct{background:rgba(255,255,255,.2);padding:1px 5px;border-radius:2px}
+.msg-body{max-height:90px;overflow-y:auto;padding:5px 7px;line-height:1.5;color:var(--ink3)}
+.msg-entry{border-bottom:1px dashed var(--border);padding:2px 0}
+.msg-entry:last-child{border-bottom:none}
+.msg-from{color:var(--orange);font-weight:700}
+.msg-to{color:var(--blue)}
+.msg-type{color:var(--purple);font-style:italic}
+
+.metrics-bar{display:flex;gap:6px;padding:4px 10px;background:var(--paper3);border-bottom:1px solid var(--border);font-family:var(--mono);font-size:7px;color:var(--ink3)}
+.m-item{display:flex;align-items:center;gap:3px}
+.m-val{color:var(--ink);font-weight:700}
+.m-sep{color:var(--border)}
+
+.tool-reg{margin:0 10px 6px;border:1.5px solid var(--cyan);overflow:hidden}
+.tool-reg-hd{background:var(--cyan);color:var(--paper);font-family:var(--mono);font-size:7px;letter-spacing:.08em;padding:4px 7px;text-transform:uppercase;display:flex;justify-content:space-between}
+.tool-reg-hd .tg-label{opacity:.7}
+.tool-item{display:flex;align-items:center;gap:5px;padding:3px 7px;border-bottom:1px solid var(--cyan-pale);font-family:var(--mono);font-size:7px;color:var(--ink3)}
+.tool-item:last-child{border-bottom:none}
+.tool-dot{width:5px;height:5px;border-radius:50%;background:var(--cyan);flex-shrink:0;opacity:.3;transition:all .3s}
+.tool-dot.called{background:var(--green);opacity:1;box-shadow:0 0 4px rgba(26,102,64,.4)}
+.tool-dep{font-size:6px;color:var(--ink4);margin-left:auto}
+
+.run-btn{margin:10px;padding:10px;background:var(--ink);color:var(--paper);border:none;font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:all .2s}
+.run-btn:hover:not(:disabled){background:var(--accent)}
+.run-btn:disabled{opacity:.3;cursor:not-allowed}
+.spinner{width:11px;height:11px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.exec-wrap{padding:16px 20px;border-bottom:1px solid var(--border);display:none}
+.exec-wrap.show{display:block}
+.exec-title{font-family:var(--mono);font-size:8px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink4);margin-bottom:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.exec-badge{font-family:var(--mono);font-size:6px;padding:2px 5px;letter-spacing:.05em}
+
+.agent-block{border:1.5px solid var(--border);margin-bottom:6px;overflow:hidden}
+.agent-hd{display:flex;align-items:center;gap:7px;padding:7px 10px;background:var(--paper2);border-bottom:1px solid var(--border);cursor:pointer}
+.agent-num{font-family:var(--mono);font-size:7px;font-weight:700;color:var(--ink4);width:16px;flex-shrink:0}
+.agent-name{font-family:var(--mono);font-size:8px;font-weight:700;letter-spacing:.03em;flex:1;color:var(--ink2)}
+.agent-status{font-family:var(--mono);font-size:6px;padding:2px 5px;letter-spacing:.06em;text-transform:uppercase;flex-shrink:0}
+.s-run{background:var(--accent-pale);color:var(--accent)}
+.s-done{background:var(--green-pale);color:var(--green)}
+.s-retry{background:var(--orange-pale);color:var(--orange)}
+.s-fail{background:var(--red-pale);color:var(--red)}
+.agent-body{padding:7px 10px;display:none}
+.agent-block.open .agent-body{display:block}
+
+.react-turn{margin-bottom:4px;border-left:2px solid var(--border2);padding-left:7px}
+.react-turn.think{border-left-color:var(--purple)}
+.react-turn.act{border-left-color:var(--blue)}
+.react-turn.observe{border-left-color:var(--green)}
+.react-turn.plan{border-left-color:var(--accent)}
+.react-turn.memory{border-left-color:var(--orange)}
+.react-turn.error{border-left-color:var(--red)}
+.react-turn.graph{border-left-color:var(--cyan)}
+.react-lbl{font-family:var(--mono);font-size:6px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:1px}
+.react-turn.think .react-lbl{color:var(--purple)}
+.react-turn.act .react-lbl{color:var(--blue)}
+.react-turn.observe .react-lbl{color:var(--green)}
+.react-turn.plan .react-lbl{color:var(--accent)}
+.react-turn.memory .react-lbl{color:var(--orange)}
+.react-turn.error .react-lbl{color:var(--red)}
+.react-turn.graph .react-lbl{color:var(--cyan)}
+.react-content{font-family:var(--mono);font-size:8px;color:var(--ink3);line-height:1.4;word-break:break-all}
+.react-content.truncate{max-height:48px;overflow:hidden;text-overflow:ellipsis}
+
+.tool-chip{display:inline-flex;align-items:center;gap:3px;font-family:var(--mono);font-size:7px;background:var(--blue-pale);color:var(--blue);padding:2px 6px;margin:1px;border:1px solid var(--blue)}
+.tool-chip.done{background:var(--green-pale);color:var(--green);border-color:var(--green)}
+
+.welcome{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:30px;text-align:center}
+.w-mark{font-family:var(--mono);font-size:42px;font-weight:700;color:var(--paper3);line-height:1}
+.welcome h2{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);font-weight:400}
+.welcome p{font-size:11px;line-height:1.7;max-width:440px;color:var(--ink4)}
+.feat-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;text-align:left;max-width:460px}
+.feat-card{padding:8px 10px;border:1px solid var(--border);background:var(--paper)}
+.feat-card-title{font-family:var(--mono);font-size:8px;font-weight:700;color:var(--ink2);margin-bottom:3px}
+.feat-card-desc{font-family:var(--mono);font-size:7px;color:var(--ink4);line-height:1.4}
+
+.err-msg{margin:12px 20px;padding:8px 12px;border:1.5px solid var(--accent);background:var(--accent-pale);font-family:var(--mono);font-size:9px;color:var(--accent);display:none}
+.err-msg.show{display:block}
+
+.report{padding:20px;display:none;flex-direction:column;gap:16px}
+.report.show{display:flex}
+.rep-hd{border-bottom:2px solid var(--ink);padding-bottom:12px}
+.rep-eye{font-family:var(--mono);font-size:7px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:3px}
+.rep-title{font-size:16px;font-weight:700;color:var(--ink);line-height:1.3}
+.rep-meta{font-family:var(--mono);font-size:8px;color:var(--ink4);margin-top:3px}
+.rep-badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.react-badge{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:7px;padding:2px 7px;background:var(--purple-pale);color:var(--purple);border:1px solid var(--purple)}
+
+.sec-title{font-family:var(--mono);font-size:7px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink4);border-bottom:1px solid var(--border);padding-bottom:4px;margin-bottom:8px}
+.sum-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px}
+.sum-card{border:1.5px solid var(--border2);padding:8px;background:var(--paper);position:relative}
+.sum-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent)}
+.sum-card.b::before{background:var(--blue)}
+.sum-card.g::before{background:var(--green)}
+.sum-card.p::before{background:var(--purple)}
+.sum-val{font-family:var(--mono);font-size:15px;font-weight:700;line-height:1}
+.sum-lbl{font-family:var(--mono);font-size:7px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink4);margin-top:3px}
+.sum-sub{font-family:var(--mono);font-size:7px;color:var(--ink3);margin-top:1px}
+
+.tc-timeline{display:flex;flex-direction:column;border:1.5px solid var(--border)}
+.tc-row{display:flex;border-bottom:1px solid var(--border)}
+.tc-row:last-child{border-bottom:none}
+.tc-step{font-family:var(--mono);font-size:7px;color:var(--ink4);padding:6px 8px;border-right:1px solid var(--border);flex-shrink:0;width:24px;text-align:center}
+.tc-tool{font-family:var(--mono);font-size:7px;font-weight:700;color:var(--blue);padding:6px 8px;border-right:1px solid var(--border);flex-shrink:0;width:100px;word-break:break-all}
+.tc-args{font-family:var(--mono);font-size:7px;color:var(--ink3);padding:6px 8px;border-right:1px solid var(--border);flex:1;word-break:break-all}
+.tc-res{font-family:var(--mono);font-size:7px;color:var(--green);padding:6px 8px;flex:1;word-break:break-all}
+
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.chart-card{border:1.5px solid var(--border);padding:12px;background:var(--paper)}
+.chart-title{font-family:var(--mono);font-size:8px;font-weight:700;color:var(--ink2);margin-bottom:8px}
+.chart-wrap{position:relative;height:150px}
+
+.ins-list{display:flex;flex-direction:column;gap:6px}
+.ins-item{display:flex;gap:8px;padding:8px;border:1px solid var(--border);background:var(--paper)}
+.ins-type{font-family:var(--mono);font-size:6px;letter-spacing:.08em;text-transform:uppercase;padding:2px 4px;flex-shrink:0;height:fit-content;margin-top:1px}
+.ins-type.trend{background:var(--blue-pale);color:var(--blue)}
+.ins-type.anomaly{background:var(--accent-pale);color:var(--accent)}
+.ins-type.pattern{background:var(--green-pale);color:var(--green)}
+.ins-txt{font-size:10px;line-height:1.5;color:var(--ink2)}
+.ins-ev{font-family:var(--mono);font-size:7px;color:var(--ink4);margin-top:1px}
+.ins-conf{font-family:var(--mono);font-size:6px;color:var(--ink4);margin-top:1px}
+
+.act-list{display:flex;flex-direction:column;gap:5px}
+.act-item{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-left:3px solid var(--accent);background:var(--paper2)}
+.act-item.p2{border-left-color:var(--blue)}
+.act-item.p3{border-left-color:var(--border2)}
+.act-pri{font-family:var(--mono);font-size:7px;color:var(--accent);flex-shrink:0;padding-top:1px}
+.act-item.p2 .act-pri{color:var(--blue)}
+.act-item.p3 .act-pri{color:var(--ink4)}
+.act-txt{font-size:10px;line-height:1.4;color:var(--ink2)}
+
+.qa-box{display:flex;align-items:center;gap:7px;padding:7px 10px;font-family:var(--mono);font-size:7px;border:1px solid}
+.qa-box.pass{background:var(--green-pale);border-color:var(--green);color:var(--green)}
+.qa-box.warn{background:var(--orange-pale);border-color:var(--orange);color:var(--orange)}
+.qa-box.fail{background:var(--red-pale);border-color:var(--red);color:var(--red)}
+
+.exp-bar{display:flex;gap:6px;padding-top:5px;border-top:1px solid var(--border)}
+.exp-btn{padding:7px 12px;border:1.5px solid var(--border2);background:transparent;font-family:var(--mono);font-size:8px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;color:var(--ink3);transition:all .2s}
+.exp-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-pale)}
+.exp-btn.pri{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.exp-btn.pri:hover{background:var(--accent);border-color:var(--accent)}
+
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-track{background:var(--paper2)}
+::-webkit-scrollbar-thumb{background:var(--border2)}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="brand">
+    <div class="brand-title">ADIR</div>
+    <div class="brand-sub">Agentic Data Intelligence Runtime</div>
+    <div class="brand-v">FINAL</div>
+  </div>
+  <div class="pipe-bar" id="pipeBar"></div>
+  <div class="hdr-right">
+    <span class="api-lbl">Key</span>
+    <input class="api-in" id="apiKey" type="password" placeholder="sk-ant-...">
+  </div>
+</header>
+<div class="metrics-bar" id="metricsBar" style="display:none">
+  <div class="m-item">⏱ <span class="m-val" id="mTime">0.0s</span></div><span class="m-sep">│</span>
+  <div class="m-item">📡 API <span class="m-val" id="mApi">0</span></div><span class="m-sep">│</span>
+  <div class="m-item">🔧 工具 <span class="m-val" id="mTools">0</span></div><span class="m-sep">│</span>
+  <div class="m-item">💬 消息 <span class="m-val" id="mMsgs">0</span></div><span class="m-sep">│</span>
+  <div class="m-item">📝 ~Token <span class="m-val" id="mTokens">0</span></div><span class="m-sep">│</span>
+  <div class="m-item">💰 ~$<span class="m-val" id="mCost">0.00</span></div>
+</div>
+
+<div class="main">
+  <aside class="left">
+    <div class="phd">数据源</div>
+    <div class="upload-z" id="uploadZone" onclick="document.getElementById('fi').click()">
+      <span class="up-icon">⬆</span>
+      <div class="up-txt">拖拽或 <strong>点击上传</strong></div>
+      <div class="up-fmt">CSV · TSV · JSON · TXT</div>
+    </div>
+    <input type="file" id="fi" accept=".csv,.tsv,.txt,.json">
+    <div class="finfo" id="finfo">
+      <div class="fname" id="fname">—</div>
+      <div class="fmeta" id="fmeta">—</div>
+    </div>
+
+    <div class="phd">字段</div>
+    <div class="schema-list" id="schemaList">
+      <div style="padding:10px;text-align:center;font-family:var(--mono);font-size:8px;color:var(--ink4)">上传后识别</div>
+    </div>
+
+    <div class="phd">Agent 消息总线</div>
+    <div class="msg-panel">
+      <div class="msg-hd"><span>Message Bus</span><span class="msg-ct" id="msgCount">0</span></div>
+      <div class="msg-body" id="msgBody"><div class="msg-entry" style="color:var(--ink4)">等待消息…</div></div>
+    </div>
+
+    <div class="phd">记忆总线</div>
+    <div class="mem-panel">
+      <div class="mem-hd"><span>Shared Memory Bus</span><span class="mem-ct" id="memCount">0</span></div>
+      <div class="mem-body" id="memBody"><div class="mem-entry" style="color:var(--ink4)">等待写入…</div></div>
+    </div>
+
+    <div class="phd">工具图谱</div>
+    <div class="tool-reg">
+      <div class="tool-reg-hd"><span>Dynamic Tool Graph</span><span class="tg-label" id="tgUsed">0/11</span></div>
+      <div id="toolList"></div>
+    </div>
+
+    <button class="run-btn" id="runBtn" disabled onclick="runAgent()">
+      ▶ &nbsp;启动 ADIR
+    </button>
+  </aside>
+
+  <main class="right">
+    <div class="welcome" id="welcomeView">
+      <div class="w-mark">🧠</div>
+      <h2>Agentic Data Intelligence Runtime</h2>
+      <p>Planner 自主生成执行图 → Agent Message Bus 双向通信 → Runtime Metrics 全链路追踪 → 质检触发自愈回退</p>
+      <div class="feat-grid">
+        <div class="feat-card"><div class="feat-card-title">🧠 Planner-Driven</div><div class="feat-card-desc">Planner 输出执行图，引擎按图动态调度 Agent 和工具</div></div>
+        <div class="feat-card"><div class="feat-card-title">📡 Message Bus</div><div class="feat-card-desc">Agent 间通过消息总线双向通信，类型化消息传递</div></div>
+        <div class="feat-card"><div class="feat-card-title">📊 Runtime Metrics</div><div class="feat-card-desc">每 Agent 耗时/API/Token/成本全链路追踪</div></div>
+        <div class="feat-card"><div class="feat-card-title">💾 三层记忆</div><div class="feat-card-desc">Shared + Context + Workspace，记忆与消息互补</div></div>
+        <div class="feat-card"><div class="feat-card-title">♻️ 全链路自愈</div><div class="feat-card-desc">QA 可回退到分析/可视化/报告任意步骤重跑</div></div>
+        <div class="feat-card"><div class="feat-card-title">🔗 Dynamic Tool Graph</div><div class="feat-card-desc">11 个工具按依赖关系自动组装</div></div>
+      </div>
+    </div>
+
+    <div class="exec-wrap" id="execWrap">
+      <div class="exec-title">
+        执行轨迹
+        <span class="exec-badge" style="background:var(--accent-pale);color:var(--accent)">Planner</span>
+        <span class="exec-badge" style="background:var(--orange-pale);color:var(--orange)">MsgBus</span>
+        <span class="exec-badge" style="background:var(--purple-pale);color:var(--purple)">Memory</span>
+        <span class="exec-badge" style="background:var(--cyan-pale);color:var(--cyan)">Graph</span>
+        <span class="exec-badge" style="background:var(--green-pale);color:var(--green)">Metrics</span>
+        <span class="exec-badge" style="background:var(--red-pale);color:var(--red)">Self-Heal</span>
+      </div>
+      <div id="agentBlocks"></div>
+    </div>
+
+    <div class="err-msg" id="errMsg"></div>
+    <div class="report" id="reportView"></div>
+  </main>
+</div>
+
+<script>
+// ══════════════════════════════════════
+//  TOOL REGISTRY (Static Definitions)
+// ══════════════════════════════════════
+const TOOLS = {
+  compute_stats:     { desc:'统计摘要', deps:[], idx:0 },
+  detect_anomalies:  { desc:'异常检测', deps:['compute_stats'], idx:1 },
+  compute_correlation:{ desc:'相关性分析', deps:[], idx:2 },
+  category_distribution:{ desc:'分类分布', deps:[], idx:3 },
+  trend_analysis:    { desc:'趋势分析', deps:['compute_stats'], idx:4 },
+  time_series_analysis:{ desc:'时间序列', deps:[], idx:5 },
+  group_aggregate:   { desc:'分组聚合', deps:[], idx:6 },
+  missing_report:    { desc:'缺失值报告', deps:[], idx:7 },
+  sample_data:       { desc:'数据采样', deps:[], idx:8 },
+  write_memory:      { desc:'写入记忆', deps:[], idx:9 },
+  decide_route:      { desc:'路由决策', deps:[], idx:10 }
+};
+
+// ══════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════
+let rows=[], cols=[], running=false, charts=[];
+let toolCallLog=[];
+let sharedMemory=[];
+let contextMemory={};
+let workspaceMemory={};
+let toolUsedSet=new Set();
+
+// ══════════════════════════════════════
+//  AGENT MESSAGE BUS
+// ══════════════════════════════════════
+let msgBus=[]; // {id,from,to,type,payload,ts}
+let msgId=0;
+function msgSend(from,to,type,payload){
+  const msg={id:++msgId,from,to,type,payload,ts:Date.now()};
+  msgBus.push(msg);
+  renderMsgBus();
+  return msg;
+}
+function msgReceive(agent,type){
+  return msgBus.filter(m=>m.to===agent&&(!type||m.type===type));
+}
+function msgBroadcast(from,type,payload){
+  return msgSend(from,'*',type,payload);
+}
+function renderMsgBus(){
+  const body=document.getElementById('msgBody');
+  document.getElementById('msgCount').textContent=msgBus.length;
+  document.getElementById('mMsgs').textContent=msgBus.length;
+  if(!msgBus.length)return;
+  body.innerHTML=msgBus.slice(-10).map(m=>
+    `<div class="msg-entry"><span class="msg-from">${m.from}</span>→<span class="msg-to">${m.to}</span> <span class="msg-type">[${m.type}]</span> ${esc(String(JSON.stringify(m.payload)).slice(0,40))}</div>`
+  ).join('');
+}
+
+// ══════════════════════════════════════
+//  RUNTIME METRICS
+// ══════════════════════════════════════
+let metrics={
+  startTime:0, endTime:0,
+  agents:{}, // {name:{start,end,duration,apiCalls,toolCalls,tokensEstimate}}
+  totalApiCalls:0,
+  totalToolCalls:0,
+  totalTokens:0, // rough estimate
+  totalMessages:0
+};
+function metricStart(agent){
+  metrics.agents[agent]={start:Date.now(),end:0,duration:0,apiCalls:0,toolCalls:0,tokensEstimate:0};
+  updateMetricsBar();
+}
+function metricEnd(agent){
+  const a=metrics.agents[agent];
+  if(!a)return;
+  a.end=Date.now();
+  a.duration=(a.end-a.start)/1000;
+  updateMetricsBar();
+}
+function metricApiCall(agent,estimatedTokens){
+  metrics.totalApiCalls++;
+  const a=metrics.agents[agent];
+  if(a){a.apiCalls++;a.tokensEstimate+=(estimatedTokens||0);}
+  metrics.totalTokens+=(estimatedTokens||0);
+  updateMetricsBar();
+}
+function metricToolCall(agent){
+  metrics.totalToolCalls++;
+  const a=metrics.agents[agent];
+  if(a)a.toolCalls++;
+  updateMetricsBar();
+}
+function updateMetricsBar(){
+  const bar=document.getElementById('metricsBar');
+  if(!metrics.startTime)return;
+  bar.style.display='flex';
+  const elapsed=((Date.now()-metrics.startTime)/1000).toFixed(1);
+  document.getElementById('mTime').textContent=elapsed+'s';
+  document.getElementById('mApi').textContent=metrics.totalApiCalls;
+  document.getElementById('mTools').textContent=metrics.totalToolCalls;
+  document.getElementById('mTokens').textContent=fmtTokens(metrics.totalTokens);
+  // Sonnet pricing: ~$3/1M input, ~$15/1M output tokens, rough estimate
+  const cost=(metrics.totalTokens/1000000)*9; // blended rough
+  document.getElementById('mCost').textContent=cost.toFixed(3);
+}
+function fmtTokens(n){if(n>=1000)return(n/1000).toFixed(1)+'k';return String(n)}
+setInterval(()=>{if(metrics.startTime&&!metrics.endTime)updateMetricsBar()},1000);
+
+// ══════════════════════════════════════
+//  MEMORY SYSTEM
+// ══════════════════════════════════════
+function memWrite(agent,key,value){
+  const entry={agent,key,value,ts:Date.now()};
+  sharedMemory.push(entry);
+  contextMemory[agent]=contextMemory[agent]||{};
+  contextMemory[agent][key]=value;
+  workspaceMemory[key]=value;
+  renderMemPanel();
+  return entry;
+}
+function memRead(key){ return workspaceMemory[key]; }
+function memGetAllFor(agent){
+  const out={};
+  sharedMemory.forEach(e=>{ if(e.agent!==agent) out[e.key]=e.value; });
+  return out;
+}
+function renderMemPanel(){
+  const body=document.getElementById('memBody');
+  document.getElementById('memCount').textContent=sharedMemory.length;
+  if(!sharedMemory.length) return;
+  body.innerHTML=sharedMemory.slice(-10).map(e=>
+    `<div class="mem-entry"><span class="mem-agent">${e.agent}</span> → <span class="mem-key">${e.key}</span>: ${esc(String(JSON.stringify(e.value)).slice(0,50))}</div>`
+  ).join('');
+}
+
+// ══════════════════════════════════════
+//  TOOL GRAPH RENDER
+// ══════════════════════════════════════
+function renderToolList(){
+  const el=document.getElementById('toolList');
+  el.innerHTML=Object.entries(TOOLS).map(([name,t])=>
+    `<div class="tool-item"><div class="tool-dot" id="td-${name}"></div>${name}<span class="tool-dep">${t.deps.length?'← '+t.deps.join(','):''}</span></div>`
+  ).join('');
+}
+function markToolCalled(name){
+  toolUsedSet.add(name);
+  const dot=document.getElementById('td-'+name);
+  if(dot) dot.classList.add('called');
+  document.getElementById('tgUsed').textContent=`${toolUsedSet.size}/${Object.keys(TOOLS).length}`;
+}
+
+// ══════════════════════════════════════
+//  UPLOAD
+// ══════════════════════════════════════
+const uz=document.getElementById('uploadZone');
+uz.addEventListener('dragover',e=>{e.preventDefault();uz.classList.add('drag')});
+uz.addEventListener('dragleave',()=>uz.classList.remove('drag'));
+uz.addEventListener('drop',e=>{e.preventDefault();uz.classList.remove('drag');handleFile(e.dataTransfer.files[0])});
+document.getElementById('fi').addEventListener('change',e=>{if(e.target.files[0])handleFile(e.target.files[0])});
+
+function handleFile(file){
+  const name=file.name.toLowerCase();
+  if(name.endsWith('.json')){
+    const reader=new FileReader();
+    reader.onload=e=>{
+      try{
+        let data=JSON.parse(e.target.result);
+        if(!Array.isArray(data)) data=data.data||data.records||data.items||data.results||[data];
+        if(!data.length){showErr('JSON中无数据');return;}
+        cols=Object.keys(data[0]);rows=data;finishUpload(file);
+      }catch(err){showErr('JSON解析失败: '+err.message)}
+    };
+    reader.readAsText(file);
+  } else {
+    Papa.parse(file,{header:true,skipEmptyLines:true,
+      complete:r=>{rows=r.data;cols=r.meta.fields||[];finishUpload(file)},
+      error:e=>showErr('解析失败：'+e.message)
+    });
+  }
+}
+function finishUpload(file){
+  document.getElementById('fname').textContent=file.name;
+  document.getElementById('fmeta').textContent=`${rows.length}行 · ${cols.length}列 · ${(file.size/1024).toFixed(1)}KB`;
+  document.getElementById('finfo').classList.add('show');
+  renderSchema();
+  document.getElementById('runBtn').disabled=false;
+  memWrite('system','dataset',{rows:rows.length,cols:cols.length,name:file.name});
+}
+function dType(col){
+  const v=rows.slice(0,50).map(r=>r[col]).filter(x=>x!==undefined&&x!=='');
+  if(!v.length) return 'str';
+  const n=v.filter(x=>!isNaN(parseFloat(String(x).replace(/,/g,'')))&&isFinite(parseFloat(String(x).replace(/,/g,''))));
+  if(n.length/v.length>.7) return 'num';
+  if(v.some(x=>/\d{4}[-\/]\d{1,2}[-\/]\d{1,2}/.test(x))) return 'date';
+  return 'str';
+}
+function renderSchema(){
+  document.getElementById('schemaList').innerHTML=cols.map(c=>{
+    const t=dType(c),s=rows[0]?.[c]||'—';
+    return`<div class="si"><span class="ct ${t}">${{num:'NUM',str:'TXT',date:'DATE'}[t]}</span><span class="cn">${c}</span><span class="cs">${String(s).slice(0,10)}</span></div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════
+//  TOOL IMPLEMENTATIONS
+// ══════════════════════════════════════
+function safeNum(v){const n=parseFloat(String(v).replace(/,/g,''));return isNaN(n)?null:n;}
+
+function execTool(name,args){
+  markToolCalled(name);
+  switch(name){
+    case'compute_stats':{
+      const v=rows.map(r=>safeNum(r[args.col])).filter(x=>x!==null);
+      if(!v.length)return{error:'无数值'};
+      v.sort((a,b)=>a-b);
+      const sum=v.reduce((a,b)=>a+b,0),mean=sum/v.length;
+      const vr=v.reduce((a,b)=>a+(b-mean)**2,0)/v.length;
+      return{col:args.col,count:v.length,missing:rows.length-v.length,sum:+sum.toFixed(2),mean:+mean.toFixed(2),
+        median:+v[Math.floor(v.length/2)].toFixed(2),min:v[0],max:v[v.length-1],
+        std:+Math.sqrt(vr).toFixed(2),q1:+v[Math.floor(v.length*.25)].toFixed(2),
+        q3:+v[Math.floor(v.length*.75)].toFixed(2),iqr:+(v[Math.floor(v.length*.75)]-v[Math.floor(v.length*.25)]).toFixed(2)};
+    }
+    case'detect_anomalies':{
+      const v=rows.map((r,i)=>({i,v:safeNum(r[args.col])})).filter(x=>x.v!==null);
+      if(!v.length)return{error:'无数值'};
+      const s=[...v].map(x=>x.v).sort((a,b)=>a-b);
+      const q1=s[Math.floor(s.length*.25)],q3=s[Math.floor(s.length*.75)],iqr=q3-q1;
+      const lo=q1-1.5*iqr,hi=q3+1.5*iqr;
+      const an=v.filter(x=>x.v<lo||x.v>hi).slice(0,10);
+      return{col:args.col,method:'IQR',lower:+lo.toFixed(2),upper:+hi.toFixed(2),
+        anomaly_count:an.length,anomaly_pct:+((an.length/v.length)*100).toFixed(1),
+        samples:an.map(x=>({row:x.i+1,value:x.v}))};
+    }
+    case'compute_correlation':{
+      const p=rows.map(r=>[safeNum(r[args.col1]),safeNum(r[args.col2])]).filter(p=>p[0]!==null&&p[1]!==null);
+      if(p.length<3)return{error:'数据不足'};
+      const n=p.length,mx=p.reduce((s,x)=>s+x[0],0)/n,my=p.reduce((s,x)=>s+x[1],0)/n;
+      const cov=p.reduce((s,x)=>s+(x[0]-mx)*(x[1]-my),0)/n;
+      const sx=Math.sqrt(p.reduce((s,x)=>s+(x[0]-mx)**2,0)/n);
+      const sy=Math.sqrt(p.reduce((s,x)=>s+(x[1]-my)**2,0)/n);
+      const r=(sx&&sy)?+(cov/(sx*sy)).toFixed(4):0;
+      return{col1:args.col1,col2:args.col2,pearson_r:r,strength:Math.abs(r)>.7?'强':Math.abs(r)>.4?'中':'弱',direction:r>0?'正相关':'负相关',n};
+    }
+    case'category_distribution':{
+      const freq={};
+      rows.forEach(r=>{const v=r[args.col];if(v)freq[v]=(freq[v]||0)+1});
+      const total=rows.length,sorted=Object.entries(freq).sort((a,b)=>b[1]-a[1]);
+      return{col:args.col,unique:sorted.length,total,
+        top5:sorted.slice(0,5).map(([k,v])=>({value:k,count:v,pct:+((v/total)*100).toFixed(1)})),
+        concentration:+((sorted[0]?.[1]||0)/total*100).toFixed(1)};
+    }
+    case'trend_analysis':{
+      const v=rows.map(r=>safeNum(r[args.col])).filter(x=>x!==null);
+      if(v.length<6)return{error:'数据不足'};
+      const t=Math.floor(v.length/3);
+      const ea=v.slice(0,t),la=v.slice(-t);
+      const me=ea.reduce((a,b)=>a+b,0)/ea.length,ml=la.reduce((a,b)=>a+b,0)/la.length;
+      const cp=+((ml-me)/me*100).toFixed(1);
+      return{col:args.col,early_avg:+me.toFixed(2),late_avg:+ml.toFixed(2),change_pct:cp,trend:cp>5?'上升':cp<-5?'下降':'平稳',n:v.length};
+    }
+    case'time_series_analysis':{
+      const dateCol=cols.find(c=>dType(c)==='date');
+      if(!dateCol)return{error:'无日期列'};
+      const valCol=args.col||cols.find(c=>dType(c)==='num');
+      if(!valCol)return{error:'无数值列'};
+      const pairs=rows.map(r=>({d:new Date(r[dateCol]),v:safeNum(r[valCol])}))
+        .filter(p=>!isNaN(p.d.getTime())&&p.v!==null).sort((a,b)=>a.d-b.d);
+      if(pairs.length<6)return{error:'时序数据不足'};
+      const ma=pairs.map((p,i)=>{if(i<2)return null;return+((pairs[i-2].v+pairs[i-1].v+p.v)/3).toFixed(2)}).filter(x=>x!==null);
+      const mid=Math.floor(pairs.length/2);
+      const a1=pairs.slice(0,mid).reduce((s,p)=>s+p.v,0)/Math.max(1,mid);
+      const a2=pairs.slice(mid).reduce((s,p)=>s+p.v,0)/Math.max(1,pairs.length-mid);
+      const cp=+((a2-a1)/a1*100).toFixed(1);
+      const vals=pairs.map(p=>p.v),mean=vals.reduce((a,b)=>a+b,0)/vals.length;
+      const vol=+Math.sqrt(vals.reduce((a,b)=>a+(b-mean)**2,0)/vals.length).toFixed(2);
+      return{col:valCol,dateCol,n:pairs.length,dateRange:`${pairs[0].d.toISOString().slice(0,10)}→${pairs[pairs.length-1].d.toISOString().slice(0,10)}`,firstHalfAvg:+a1.toFixed(2),secondHalfAvg:+a2.toFixed(2),changePct:cp,trend:cp>5?'上升':cp<-5?'下降':'平稳',volatility:vol,movingAvgSample:ma.slice(0,5)};
+    }
+    case'group_aggregate':{
+      const gc=args.group_col,vc=args.val_col,agg=args.agg||'mean';
+      if(!cols.includes(gc)||!cols.includes(vc))return{error:'列名不存在'};
+      const groups={};
+      rows.forEach(r=>{const g=r[gc],v=safeNum(r[vc]);if(g&&v!==null){if(!groups[g])groups[g]=[];groups[g].push(v)}});
+      const result=Object.entries(groups).map(([k,vs])=>{
+        let val;
+        if(agg==='sum')val=vs.reduce((a,b)=>a+b,0);
+        else if(agg==='count')val=vs.length;
+        else if(agg==='max')val=Math.max(...vs);
+        else if(agg==='min')val=Math.min(...vs);
+        else val=vs.reduce((a,b)=>a+b,0)/vs.length;
+        return{group:k,value:+val.toFixed(2),count:vs.length};
+      }).sort((a,b)=>b.value-a.value).slice(0,15);
+      return{groupCol:gc,valCol:vc,agg,groups:result,totalGroups:Object.keys(groups).length};
+    }
+    case'missing_report':{
+      const report=cols.map(c=>{
+        const m=rows.filter(r=>r[c]===undefined||r[c]===null||r[c]==='').length;
+        return{col:c,missing:m,pct:+((m/rows.length)*100).toFixed(1)};
+      }).filter(r=>r.missing>0).sort((a,b)=>b.pct-a.pct);
+      return{totalRows:rows.length,colsWithMissing:report.length,report};
+    }
+    case'sample_data':{
+      const n=Math.min(args.n||5,rows.length),strat=args.strategy||'head';
+      let sampled;
+      if(strat==='random'){const sh=[...rows];for(let i=sh.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[sh[i],sh[j]]=[sh[j],sh[i]]}sampled=sh.slice(0,n)}
+      else sampled=rows.slice(0,n);
+      return{strategy:strat,sampled,totalRows:rows.length};
+    }
+    case'write_memory':{memWrite(args.agent||'tool',args.key,args.value);return{written:true,key:args.key}}
+    case'decide_route':{return{route:args.route,reason:args.reason,confirmed:true}}
+    default:return{error:'未知工具: '+name};
+  }
+}
+
+// ══════════════════════════════════════
+//  TOOL DEFINITIONS FOR CLAUDE API
+// ══════════════════════════════════════
+function buildToolDefs(names){
+  const defs={
+    compute_stats:{description:'计算数值列统计摘要',input_schema:{type:'object',properties:{col:{type:'string'}},required:['col']}},
+    detect_anomalies:{description:'IQR异常检测',input_schema:{type:'object',properties:{col:{type:'string'}},required:['col']}},
+    compute_correlation:{description:'皮尔逊相关系数',input_schema:{type:'object',properties:{col1:{type:'string'},col2:{type:'string'}},required:['col1','col2']}},
+    category_distribution:{description:'分类列分布Top5',input_schema:{type:'object',properties:{col:{type:'string'}},required:['col']}},
+    trend_analysis:{description:'分段均值趋势检测',input_schema:{type:'object',properties:{col:{type:'string'}},required:['col']}},
+    time_series_analysis:{description:'时间序列：移动平均、周期对比、波动率',input_schema:{type:'object',properties:{col:{type:'string'}}}},
+    group_aggregate:{description:'分组聚合',input_schema:{type:'object',properties:{group_col:{type:'string'},val_col:{type:'string'},agg:{type:'string',enum:['mean','sum','count','max','min']}},required:['group_col','val_col']}},
+    missing_report:{description:'缺失值统计',input_schema:{type:'object',properties:{}}},
+    sample_data:{description:'数据采样',input_schema:{type:'object',properties:{n:{type:'number'},strategy:{type:'string',enum:['head','random']}}}},
+    write_memory:{description:'写入共享记忆',input_schema:{type:'object',properties:{agent:{type:'string'},key:{type:'string'},value:{}},required:['key','value']}},
+    decide_route:{description:'声明分析路径',input_schema:{type:'object',properties:{route:{type:'string',enum:['timeseries','categorical','mixed']},reason:{type:'string'}},required:['route','reason']}}
+  };
+  return names.map(n=>({name:n,...(defs[n]||{})})).filter(d=>d.description);
+}
+
+// ══════════════════════════════════════
+//  CLAUDE API
+// ══════════════════════════════════════
+async function callClaudeWithTools(apiKey,messages,systemPrompt,toolNames,maxIter=6,agentName=''){
+  const toolDefs=buildToolDefs(toolNames);
+  let history=[...messages];
+  const allTC=[];
+  let iter=0;
+  while(iter<maxIter){
+    iter++;
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01'},
+      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1800,system:systemPrompt,tools:toolDefs,messages:history})
+    });
+    if(resp.status===401)throw new Error('API Key 无效');
+    if(resp.status===429){await new Promise(r=>setTimeout(r,2000));iter--;continue}
+    if(!resp.ok)throw new Error(`API错误 ${resp.status}`);
+    const data=await resp.json();
+    // Estimate tokens: input ~prompt length/4, output ~response length/4
+    const inEst=Math.ceil(JSON.stringify(body).length/4);
+    const outEst=Math.ceil(JSON.stringify(data.content).length/4);
+    if(agentName)metricApiCall(agentName,inEst+outEst);
+    history.push({role:'assistant',content:data.content});
+    if(data.stop_reason==='end_turn'){
+      return{text:data.content.filter(b=>b.type==='text').map(b=>b.text).join(''),toolCalls:allTC,history};
+    }
+    if(data.stop_reason==='tool_use'){
+      const blocks=data.content.filter(b=>b.type==='tool_use');
+      const results=[];
+      for(const tb of blocks){
+        const result=execTool(tb.name,tb.input);
+        allTC.push({step:allTC.length+1,name:tb.name,args:tb.input,result});
+        results.push({type:'tool_result',tool_use_id:tb.id,content:JSON.stringify(result)});
+        if(agentName)metricToolCall(agentName);
+      }
+      history.push({role:'user',content:results});
+    } else {
+      return{text:data.content.filter(b=>b.type==='text').map(b=>b.text).join(''),toolCalls:allTC,history};
+    }
+  }
+  const last=history.filter(m=>m.role==='assistant').pop();
+  return{text:(last?.content||[]).filter(b=>b.type==='text').map(b=>b.text).join(''),toolCalls:allTC,history};
+}
+async function callClaude(apiKey,prompt,sys='',maxTokens=1200,agentName=''){
+  const body={model:'claude-sonnet-4-20250514',max_tokens:maxTokens,system:sys,messages:[{role:'user',content:prompt}]};
+  const resp=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01'},
+    body:JSON.stringify(body)
+  });
+  if(resp.status===429){await new Promise(r=>setTimeout(r,2000));return callClaude(apiKey,prompt,sys,maxTokens,agentName)}
+  if(!resp.ok)throw new Error(`API错误 ${resp.status}`);
+  const d=await resp.json();
+  const inEst=Math.ceil(JSON.stringify(body).length/4);
+  const outEst=Math.ceil(JSON.stringify(d.content).length/4);
+  if(agentName)metricApiCall(agentName,inEst+outEst);
+  return d.content[0]?.text||'';
+}
+async function callClaudeJSON(apiKey,prompt,sys='',agentName=''){
+  const r=await callClaude(apiKey,prompt,sys+' 你只输出合法JSON。',1200,agentName);
+  try{return JSON.parse(r.replace(/```json|```/g,'').trim())}
+  catch(e){const m=r.match(/\{[\s\S]*\}/);if(m)try{return JSON.parse(m[0])}catch(e2){}throw new Error('JSON解析失败')}
+}
+
+// ══════════════════════════════════════
+//  UI HELPERS
+// ══════════════════════════════════════
+let blockCount=0;
+function createBlock(num,name){
+  const id='ab'+blockCount++;
+  document.getElementById('agentBlocks').insertAdjacentHTML('beforeend',`
+    <div class="agent-block open" id="${id}">
+      <div class="agent-hd" onclick="document.getElementById('${id}').classList.toggle('open')">
+        <div class="agent-num">${String(num).padStart(2,'0')}</div>
+        <div class="agent-name">${name}</div>
+        <div class="agent-status s-run" id="${id}-st">RUNNING</div>
+      </div>
+      <div class="agent-body" id="${id}-body"></div>
+    </div>`);
+  return id;
+}
+function addReact(bid,type,label,content){
+  document.getElementById(bid+'-body').insertAdjacentHTML('beforeend',`
+    <div class="react-turn ${type}"><div class="react-lbl">${label}</div><div class="react-content truncate">${esc(String(content).slice(0,280))}</div></div>`);
+}
+function addChips(bid,tcs){
+  if(!tcs.length)return;
+  document.getElementById(bid+'-body').insertAdjacentHTML('beforeend',
+    `<div style="margin:4px 0">${tcs.map(tc=>`<span class="tool-chip done">🔧 ${tc.name}</span>`).join('')}</div>`);
+}
+function setStatus(id,cls,text){
+  const el=document.getElementById(id+'-st');
+  el.className='agent-status '+cls;el.textContent=text;
+  if(cls==='s-done')document.getElementById(id).classList.remove('open');
+}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+// ══════════════════════════════════════
+//  PIPELINE DYNAMIC RENDER
+// ══════════════════════════════════════
+function renderPipeline(steps){
+  const bar=document.getElementById('pipeBar');
+  bar.innerHTML=steps.map((s,i)=>`<div class="pn" id="pn${i}">${s.emoji} ${s.label}</div>`).join('');
+}
+
+// ══════════════════════════════════════
+//  PROGRAMMATIC QA
+// ══════════════════════════════════════
+function programmaticQA(reportText,toolLog,insights){
+  const warnings=[];
+  const statR=toolLog.find(t=>t.name==='compute_stats')?.result;
+  if(statR&&!statR.error){
+    const rNums=reportText.match(/\d+\.?\d*/g)||[];
+    const tNums=[statR.mean,statR.median,statR.std,statR.sum].filter(x=>x!==undefined);
+    if(!tNums.some(tn=>rNums.some(rn=>Math.abs(parseFloat(rn)-tn)<0.1)))warnings.push('报告未引用compute_stats数值');
+  }
+  if(insights.insights&&insights.insights.length<2)warnings.push('洞察不足2条');
+  const anomR=toolLog.find(t=>t.name==='detect_anomalies')?.result;
+  if(anomR&&anomR.anomaly_count>0&&!reportText.includes('异常'))warnings.push('有异常值但报告未提及');
+  const corrR=toolLog.find(t=>t.name==='compute_correlation')?.result;
+  if(corrR&&Math.abs(corrR.pearson_r)>.7&&!reportText.includes('相关'))warnings.push('强相关但报告未提及');
+  return{warnings,checked:true};
+}
+
+// ══════════════════════════════════════
+//  MAIN AGENT LOOP (Planner-Driven)
+// ══════════════════════════════════════
+const MAX_HEAL=2;
+
+async function runAgent(){
+  if(running)return;
+  const apiKey=document.getElementById('apiKey').value.trim();
+  if(!apiKey){alert('请填入API Key');return}
+
+  running=true;
+  charts.forEach(c=>c.destroy());charts=[];
+  toolCallLog=[];sharedMemory=[];contextMemory={};workspaceMemory={};toolUsedSet=new Set();
+  msgBus=[];msgId=0;metrics={startTime:Date.now(),endTime:0,agents:{},totalApiCalls:0,totalToolCalls:0,totalTokens:0,totalMessages:0};
+  document.getElementById('runBtn').disabled=true;
+  document.getElementById('runBtn').innerHTML='<div class="spinner"></div>运行中…';
+  document.getElementById('welcomeView').style.display='none';
+  document.getElementById('reportView').classList.remove('show');
+  document.getElementById('reportView').innerHTML='';
+  document.getElementById('errMsg').classList.remove('show');
+  document.getElementById('execWrap').classList.add('show');
+  document.getElementById('agentBlocks').innerHTML='';
+  document.getElementById('metricsBar').style.display='flex';
+  renderToolList();renderMsgBus();
+
+  try{
+    const numCols=cols.filter(c=>dType(c)==='num');
+    const strCols=cols.filter(c=>dType(c)==='str');
+    const dateCols=cols.filter(c=>dType(c)==='date');
+    const preview=rows.slice(0,5).map(r=>cols.map(c=>r[c]).join(', ')).join('\n');
+    const sampled=rows.length>200?execTool('sample_data',{n:5,strategy:'random'}):null;
+
+    // ── STEP 0: PLANNER (生成执行图) ──
+    const plannerSteps=[
+      {emoji:'🧠',label:'Planner',key:'planner'},
+      {emoji:'🔍',label:'理解',key:'understand'},
+      {emoji:'🔄',label:'分析',key:'analysis'},
+      {emoji:'📊',label:'可视化',key:'viz'},
+      {emoji:'📝',label:'报告',key:'report'},
+      {emoji:'✅',label:'质检',key:'qa'},
+      {emoji:'♻️',label:'自愈',key:'heal'}
+    ];
+    renderPipeline(plannerSteps);
+
+    const b0=createBlock(0,'🧠 Planner Agent · 生成执行图');
+    metricStart('planner');
+    addReact(b0,'plan','PLAN','分析数据元信息，生成执行图…');
+
+    const plannerSys=`你是Planner Agent。根据数据特征生成执行图。
+输出JSON：
+{
+  "execution_graph": [
+    {"agent":"understand","tools":["missing_report","sample_data"],"purpose":"数据质量检查"},
+    {"agent":"analysis","tools":["compute_stats","detect_anomalies",...],"purpose":"核心分析"},
+    {"agent":"viz","tools":[],"purpose":"可视化规划"},
+    {"agent":"report","tools":[],"purpose":"报告生成"},
+    {"agent":"qa","tools":[],"purpose":"质量检查"}
+  ],
+  "route": "timeseries|categorical|mixed",
+  "route_reason": "理由",
+  "key_questions": ["问题1","问题2"],
+  "complexity": "low|medium|high",
+  "self_heal_strategy": "如果质检失败，回退到analysis重跑"
+}
+可用工具：compute_stats,detect_anomalies,compute_correlation,category_distribution,trend_analysis,time_series_analysis,group_aggregate,missing_report,sample_data,write_memory,decide_route
+工具依赖：detect_anomalies依赖compute_stats,trend_analysis依赖compute_stats
+根据数据特征选择最相关的3-6个分析工具。`;
+
+    const plannerPrompt=`数据集：${rows.length}行，${cols.length}列
+列：${cols.join('、')}
+数值列：${numCols.join('、')||'无'}
+文本列：${strCols.join('、')||'无'}
+日期列：${dateCols.join('、')||'无'}
+${sampled?'随机样本：\n'+JSON.stringify(sampled.sampled.slice(0,3)):''}
+预览：\n${preview}`;
+
+    const plannerRes=await callClaudeJSON(apiKey,plannerPrompt,plannerSys,'planner');
+    addReact(b0,'think','OUTPUT → 执行图',JSON.stringify(plannerRes).slice(0,220));
+
+    // Extract execution graph
+    const graph=plannerRes.execution_graph||[];
+    const route=plannerRes.route||'categorical';
+    const routeReason=plannerRes.route_reason||'';
+    const keyQuestions=plannerRes.key_questions||[];
+    const complexity=plannerRes.complexity||'medium';
+
+    memWrite('planner','graph',graph.map(g=>g.agent));
+    memWrite('planner','route',route);
+    memWrite('planner','tools',graph.flatMap(g=>g.tools||[]));
+    memWrite('planner','questions',keyQuestions);
+    memWrite('planner','complexity',complexity);
+
+    // Show graph structure
+    addReact(b0,'graph','GRAPH',graph.map(g=>`${g.agent}[${(g.tools||[]).join(',')}]`).join(' → '));
+    addReact(b0,'memory','WRITE','route,tools,questions,complexity');
+    metricEnd('planner');
+    msgBroadcast('planner','plan',{route,tools:graph.flatMap(g=>g.tools||[]),questions:keyQuestions});
+    addReact(b0,'memory','MSG → *','[plan] broadcast to all agents');
+    setStatus(b0,'s-done','DONE ✓');
+    document.getElementById('pn0').className='pn done';
+
+    // ── STEP 1: 数据理解 ──
+    const b1=createBlock(1,'🔍 数据理解 Agent');
+    metricStart('understand');
+    const understandNode=graph.find(g=>g.agent==='understand')||{tools:['missing_report']};
+    const plannerMsg=msgReceive('understand','plan')[0]||msgReceive('*','plan')[0];
+    addReact(b1,'think','THINK',`执行图节点：tools=[${understandNode.tools?.join(',')}]${plannerMsg?' · 收到Planner消息':''}`);
+
+    const understandTCs=[];
+    const understandResults={};
+    for(const tool of (understandNode.tools||['missing_report'])){
+      const result=execTool(tool,{});
+      understandTCs.push({step:understandTCs.length+1,name:tool,args:{},result});
+      understandResults[tool]=result;
+      toolCallLog.push(understandTCs[understandTCs.length-1]);
+    }
+    addReact(b1,'act','TOOLS',understandTCs.map(t=>t.name).join(' → '));
+
+    const a1Text=await callClaude(apiKey,
+      `数据：${rows.length}行${cols.length}列\n列：${cols.join('、')}\n工具结果：${JSON.stringify(understandResults).slice(0,300)}\n输出100字内数据理解。`,
+      `你是数据理解Agent。Planner路由：${route}`,500,'understand');
+    addReact(b1,'think','OUTPUT',a1Text.slice(0,180));
+    memWrite('understand','summary',a1Text.slice(0,120));
+    memWrite('understand','quality',understandResults);
+    metricEnd('understand');
+    msgSend('understand','analysis','data_quality',{missing:understandResults.missing_report||understandResults});
+    addReact(b1,'memory','MSG → analysis','[data_quality] 发送质量报告');
+    setStatus(b1,'s-done','DONE ✓');
+    document.getElementById('pn1').className='pn done';
+
+    // ── STEP 2: ReAct 分析 ──
+    const b2=createBlock(2,'🔄 ReAct 分析 Agent');
+    metricStart('analysis');
+    const analysisNode=graph.find(g=>g.agent==='analysis')||{tools:['compute_stats','detect_anomalies','category_distribution']};
+    const analysisTools=[...new Set([...(analysisNode.tools||[]),'write_memory'])];
+    const qualityMsg=msgReceive('analysis','data_quality')[0];
+    addReact(b2,'think','THINK',`执行图：tools=[${analysisTools.join(',')}] route=${route}${qualityMsg?' · 收到数据质量消息':''}`);
+
+    const a2Sys=`你是ReAct分析Agent。
+执行图：${JSON.stringify(graph)}
+Planner路由：${route}（${routeReason}）
+数据：${rows.length}行，数值列：${numCols.join('、')||'无'}，分类列：${strCols.join('、')||'无'}，日期列：${dateCols.join('、')||'无'}
+共享记忆：${JSON.stringify(memGetAllFor('analysis'))}
+${qualityMsg?'数据质量报告：'+JSON.stringify(qualityMsg.payload):''}
+用write_memory写入关键发现。输出JSON：{"insights":[{"type":"trend|anomaly|pattern","finding":"","evidence":"","confidence":"high|medium|low"}],"key_summary":"","quality_note":""}`;
+
+    const a2Res=await callClaudeWithTools(apiKey,[{role:'user',content:`分析数据集。列：${cols.join('、')}`}],a2Sys,analysisTools,8,'analysis');
+    toolCallLog.push(...a2Res.toolCalls);
+    a2Res.toolCalls.forEach((tc,i)=>{
+      addReact(b2,'act',`ACT[${i+1}]→${tc.name}`,JSON.stringify(tc.args).slice(0,80));
+      addReact(b2,'observe',`OBS[${i+1}]`,JSON.stringify(tc.result).slice(0,120));
+    });
+    addReact(b2,'think','CONCLUSION',a2Res.text.slice(0,180));
+    addChips(b2,a2Res.toolCalls);
+
+    let insights={insights:[],key_summary:'',quality_note:''};
+    try{insights=JSON.parse(a2Res.text.replace(/```json|```/g,'').trim())}catch(e){
+      const m=a2Res.text.match(/\{[\s\S]*\}/);if(m)try{insights=JSON.parse(m[0])}catch(e2){}
+    }
+    memWrite('analysis','insights',insights);
+    memWrite('analysis','tool_count',a2Res.toolCalls.length);
+    metricEnd('analysis');
+    msgSend('analysis','viz','insights',{summary:insights.key_summary,count:insights.insights?.length||0});
+    msgSend('analysis','report','insights',{summary:insights.key_summary});
+    addReact(b2,'memory','MSG → viz,report','[insights] 发送洞察');
+    setStatus(b2,'s-done',`DONE ✓ · ${a2Res.toolCalls.length}次调用`);
+    document.getElementById('pn2').className='pn done';
+
+    // ── STEP 3: 可视化 ──
+    const b3=createBlock(3,'📊 可视化 Agent');
+    metricStart('viz');
+    const vizInsightMsg=msgReceive('viz','insights')[0];
+    addReact(b3,'think','THINK',`基于分析洞察规划图表${vizInsightMsg?' · 收到insights消息':''}…`);
+
+    const vizRes=await callClaudeJSON(apiKey,
+      `规划图表。route=${route} 数值列：${numCols.slice(0,4).join(',')} 分类列：${strCols.slice(0,3).join(',')} 日期列：${dateCols[0]||'无'} 行数：${rows.length} 洞察：${insights.key_summary||''} 问题：${keyQuestions.join('；')}
+JSON：{"charts":[{"type":"bar|line|pie|doughnut","title":"","colX":"","colY":"","aggregation":"sum|avg|count"}]}`,'','viz');
+    addReact(b3,'think','OUTPUT',JSON.stringify(vizRes).slice(0,180));
+    memWrite('viz','charts',vizRes.charts?.length||0);
+    metricEnd('viz');
+    msgSend('viz','report','chart_plan',{count:vizRes.charts?.length||0});
+    addReact(b3,'memory','MSG → report','[chart_plan] 发送图表方案');
+    setStatus(b3,'s-done','DONE ✓');
+    document.getElementById('pn3').className='pn done';
+
+    // ── STEP 4: 报告 ──
+    const b4=createBlock(4,'📝 报告 Agent');
+    metricStart('report');
+    const toolSummary=toolCallLog.map(t=>`${t.name}(${JSON.stringify(t.args).slice(0,40)})→${JSON.stringify(t.result).slice(0,80)}`).join('\n');
+    const reportInsightMsg=msgReceive('report','insights')[0];
+    const reportChartMsg=msgReceive('report','chart_plan')[0];
+    addReact(b4,'think','THINK',`综合${toolCallLog.length}次调用+记忆${reportInsightMsg?' · 收到insights':''}${reportChartMsg?' · 收到chart_plan':''}…`);
+
+    const reportText=await callClaude(apiKey,
+      `生成报告。Planner：route=${route}，问题：${keyQuestions.join('；')}
+工具记录：${toolSummary}
+洞察：${JSON.stringify(insights)}
+格式：【执行摘要】【关键发现】(3条引用数值)【行动建议】(P1/P2/P3) 250字内。`,'',1000,'report');
+    addReact(b4,'think','OUTPUT',reportText.slice(0,180));
+    memWrite('report','text',reportText.slice(0,200));
+    metricEnd('report');
+    msgSend('report','qa','report_draft',{length:reportText.length});
+    addReact(b4,'memory','MSG → qa','[report_draft] 发送草稿');
+    setStatus(b4,'s-done','DONE ✓');
+    document.getElementById('pn4').className='pn done';
+
+    // ── STEP 5: 质检 + 自愈循环 ──
+    let finalReport=reportText;
+    let qaResult=null;
+    let healRound=0;
+    let healed=false;
+    let healFrom='report';
+    const qaReportMsg=msgReceive('qa','report_draft')[0];
+
+    while(healRound<=MAX_HEAL){
+      const b5=createBlock(5,`✅ 质检${healRound>0?'· 自愈#'+healRound:''}`);
+      metricStart('qa');
+      addReact(b5,'think','CHECK',`核查报告… 轮次${healRound}${qaReportMsg?' · 收到report_draft':''}`);
+
+      const progQA=programmaticQA(finalReport,toolCallLog,insights);
+
+      qaResult=await callClaudeJSON(apiKey,
+        `质检。工具结果：${JSON.stringify(toolCallLog.map(t=>t.result)).slice(0,600)}
+报告：${finalReport}
+程序检查：${JSON.stringify(progQA)}
+${healRound>0?'上轮问题：'+JSON.stringify(qaResult?.issues||[]):''}
+JSON：{"pass":bool,"score":1-10,"issues":[],"reason":"","fix_target":"report|analysis|viz","specific_fixes":[]}`,'','qa');
+
+      addReact(b5,'observe','RESULT',`得分${qaResult.score||0}/10 ${qaResult.pass?'通过':'未通过'}`);
+      if(progQA.warnings.length)addReact(b5,'error','PROG QA',progQA.warnings.join('；'));
+
+      if(qaResult.pass||(qaResult.score||0)>=7||healRound>=MAX_HEAL){
+        metricEnd('qa');
+        msgSend('qa','*','verdict',{pass:qaResult.pass,score:qaResult.score,issues:qaResult.issues});
+        addReact(b5,'memory','MSG → *','[verdict] 质检结论广播');
+        setStatus(b5,'s-done',`DONE ✓ ${qaResult.score||0}/10`);
+        memWrite('qa','score',qaResult.score);
+        memWrite('qa','heal_rounds',healRound);
+        break;
+      }
+
+      // ── SELF-HEAL: 决定回退目标 ──
+      healed=true;
+      healFrom=qaResult.fix_target||'report';
+      metricEnd('qa');
+      msgSend('qa','heal','rollback',{target:healFrom,issues:qaResult.issues});
+      setStatus(b5,'s-retry',`回退→${healFrom}`);
+      addReact(b5,'act','ROLLBACK',`目标：${healFrom} 问题：${(qaResult.issues||[]).join('；')}`);
+      document.getElementById('pn5').className='pn retry';
+      document.getElementById('pn6').className='pn active';
+
+      const healBlock=createBlock(6,`♻️ 自愈 Agent · 回退→${healFrom} · 轮次${healRound+1}`);
+      metricStart('heal');
+      const rollbackMsg=msgReceive('heal','rollback')[0];
+      addReact(healBlock,'think','THINK',`收到QA回退消息 → ${healFrom}${rollbackMsg?' · '+rollbackMsg.payload.issues?.join(';').slice(0,60):''}`);
+
+      if(healFrom==='analysis'){
+        addReact(healBlock,'think','RE-ANALYZE','回退到分析，重跑工具…');
+        const healTools=analysisTools.filter(t=>t!=='write_memory');
+        const healSys=`你是自愈分析Agent。QA发现问题：${(qaResult.issues||[]).join('；')}
+修正建议：${(qaResult.specific_fixes||[]).join('；')}
+之前洞察：${JSON.stringify(insights)}
+请重新分析。输出JSON同分析Agent格式。`;
+
+        const healRes=await callClaudeWithTools(apiKey,[{role:'user',content:`重新分析。列：${cols.join('、')}`}],healSys,healTools,6,'heal');
+        toolCallLog.push(...healRes.toolCalls);
+        addReact(healBlock,'act','RE-ANALYZE',`${healRes.toolCalls.length}次工具调用`);
+        addChips(healBlock,healRes.toolCalls);
+
+        try{const ni=JSON.parse(healRes.text.replace(/```json|```/g,'').trim());if(ni.insights)insights=ni}catch(e){
+          const m=healRes.text.match(/\{[\s\S]*\}/);if(m)try{const ni=JSON.parse(m[0]);if(ni.insights)insights=ni}catch(e2){}}
+        memWrite('heal',`r${healRound+1}_analysis`,{replayed:healRes.toolCalls.length});
+
+        addReact(healBlock,'think','RE-REPORT','基于修正洞察重新生成报告…');
+        finalReport=await callClaude(apiKey,
+          `生成报告（已修正）。route=${route} 洞察：${JSON.stringify(insights)} 修正：${(qaResult.issues||[]).join('；')}
+格式：【执行摘要】【关键发现】【行动建议】250字内。`,'',1000,'heal');
+
+      } else if(healFrom==='viz'){
+        addReact(healBlock,'think','RE-VIZ','回退到可视化，重新规划…');
+        const newViz=await callClaudeJSON(apiKey,
+          `重新规划图表。QA反馈：${(qaResult.issues||[]).join('；')}
+route=${route} 数值列：${numCols.slice(0,4).join(',')} 分类列：${strCols.slice(0,3).join(',')}
+JSON：{"charts":[{"type":"bar|line|pie|doughnut","title":"","colX":"","colY":"","aggregation":"sum|avg|count"}]}`,'','heal');
+        addReact(healBlock,'act','RE-VIZ',JSON.stringify(newViz).slice(0,120));
+        memWrite('heal',`r${healRound+1}_viz`,{replanned:true});
+
+        finalReport=await callClaude(apiKey,
+          `重新生成报告（图表已修正）。route=${route} 洞察：${JSON.stringify(insights)} 修正：${(qaResult.issues||[]).join('；')}
+格式：【执行摘要】【关键发现】【行动建议】250字内。`,'',1000);
+
+      } else {
+        // ── 回退到报告：只重写报告 ──
+        addReact(healBlock,'think','THINK','回退到报告，用QA反馈重写…');
+        finalReport=await callClaude(apiKey,
+          `修正报告。问题：${(qaResult.issues||[]).join('；')} 建议：${(qaResult.specific_fixes||[]).join('；')}
+工具结果：${toolSummary} 洞察：${JSON.stringify(insights)}
+每条发现必须引用工具数值。格式：【执行摘要】【关键发现】【行动建议】250字内。`,'',1000,'heal');
+      }
+
+      addReact(healBlock,'act','OUTPUT',finalReport.slice(0,180));
+      metricEnd('heal');
+      msgSend('heal','qa','revised_report',{target:healFrom});
+      addReact(healBlock,'memory','MSG → qa','[revised_report] 发送修正报告');
+      memWrite('heal',`round_${healRound+1}`,{target:healFrom,fixed:true});
+      setStatus(healBlock,'s-done','DONE ✓ 已修正');
+      document.getElementById('pn6').className='pn done';
+
+      healRound++;
+    }
+
+    document.getElementById('pn5').className='pn done';
+
+    // ── FINALIZE METRICS ──
+    metrics.endTime=Date.now();
+    metrics.totalMessages=msgBus.length;
+    updateMetricsBar();
+
+    // ── RENDER FINAL REPORT ──
+    renderReport(route,routeReason,insights,vizRes,finalReport,qaResult,healed,healRound,plannerRes,graph);
+
+  }catch(err){
+    showErr('Agent失败：'+err.message);
+  }finally{
+    running=false;
+    document.getElementById('runBtn').disabled=false;
+    document.getElementById('runBtn').innerHTML='▶ &nbsp;重新分析';
+  }
+}
+
+// ══════════════════════════════════════
+//  RENDER REPORT
+// ══════════════════════════════════════
+function renderReport(route,routeReason,insights,vizPlan,reportText,qa,retried,healRounds,planner,graph){
+  const el=document.getElementById('reportView');
+  const sumM=reportText.match(/【执行摘要】([\s\S]*?)(?=【|$)/);
+  const finM=reportText.match(/【关键发现】([\s\S]*?)(?=【|$)/);
+  const actM=reportText.match(/【行动建议】([\s\S]*?)(?=【|$)/);
+  const sumTxt=sumM?.[1].trim()||'';
+  const finLines=(finM?.[1]||'').split('\n').filter(l=>l.trim());
+  const actLines=(actM?.[1]||'').split('\n').filter(l=>l.trim());
+  const rl={timeseries:'时序趋势',categorical:'分类聚合',mixed:'混合分析'};
+
+  let html=`<div class="rep-hd">
+    <div class="rep-eye">ADIR · Planner-Driven · ${new Date().toLocaleString()}</div>
+    <div class="rep-title">${document.getElementById('fname').textContent.replace(/\.[^.]+$/,'')} — 智能分析报告</div>
+    <div class="rep-meta">${rows.length}行 · ${cols.length}列 · ${toolCallLog.length}次工具 · ${sharedMemory.length}条记忆</div>
+    <div class="rep-badges">
+      <span class="react-badge">🔀 ${rl[route]||route} · ${routeReason}</span>
+      ${keyQ(planner)}
+      ${complexityB(planner)}
+    </div>
+  </div>`;
+
+  // Execution graph
+  if(graph?.length){
+    html+=`<div><div class="sec-title">执行图 (Planner 生成)</div>
+      <div style="font-family:var(--mono);font-size:8px;color:var(--ink3);padding:8px;background:var(--paper2);border:1px solid var(--border)">
+        ${graph.map(g=>`<span style="display:inline-block;padding:2px 6px;margin:2px;border:1px solid var(--border);background:var(--paper)">${g.agent}<span style="color:var(--ink4);margin-left:4px">[${(g.tools||[]).join(',')}]</span></span>`).join('<span style="color:var(--ink4)">→</span>')}
+      </div></div>`;
+  }
+
+  // Runtime Metrics Dashboard
+  const totalTime=((metrics.endTime-metrics.startTime)/1000).toFixed(1);
+  const costEst=(metrics.totalTokens/1000000)*9;
+  html+=`<div><div class="sec-title">Runtime Metrics</div>
+    <div class="sum-grid">
+      <div class="sum-card"><div class="sum-val">${totalTime}s</div><div class="sum-lbl">总耗时</div></div>
+      <div class="sum-card b"><div class="sum-val">${metrics.totalApiCalls}</div><div class="sum-lbl">API 调用</div></div>
+      <div class="sum-card g"><div class="sum-val">${metrics.totalToolCalls}</div><div class="sum-lbl">工具调用</div></div>
+      <div class="sum-card p"><div class="sum-val">${msgBus.length}</div><div class="sum-lbl">消息传递</div></div>
+      <div class="sum-card"><div class="sum-val">${fmtTokens(metrics.totalTokens)}</div><div class="sum-lbl">~Token</div></div>
+      <div class="sum-card b"><div class="sum-val">$${costEst.toFixed(3)}</div><div class="sum-lbl">~成本</div></div>
+    </div>
+    <div style="margin-top:8px;font-family:var(--mono);font-size:7px;border:1px solid var(--border)">
+      <div style="display:flex;background:var(--paper3);padding:4px 8px;border-bottom:1px solid var(--border)">
+        <span style="width:80px;color:var(--ink4)">Agent</span><span style="width:50px;color:var(--ink4)">耗时</span><span style="width:40px;color:var(--ink4)">API</span><span style="width:40px;color:var(--ink4)">工具</span><span style="width:50px;color:var(--ink4)">~Token</span>
+      </div>
+      ${Object.entries(metrics.agents).map(([name,a])=>`<div style="display:flex;padding:3px 8px;border-bottom:1px solid var(--border)">
+        <span style="width:80px;font-weight:700;color:var(--ink2)">${name}</span><span style="width:50px">${a.duration.toFixed(1)}s</span><span style="width:40px">${a.apiCalls}</span><span style="width:40px">${a.toolCalls}</span><span style="width:50px">${fmtTokens(a.tokensEstimate)}</span>
+      </div>`).join('')}
+    </div>
+  </div>`;
+
+  // Message Bus Timeline
+  if(msgBus.length){
+    html+=`<div><div class="sec-title">Agent 消息总线 · ${msgBus.length}条</div>
+      <div style="font-family:var(--mono);font-size:7px;border:1px solid var(--border)">
+        <div style="display:flex;background:var(--paper3);padding:4px 8px;border-bottom:1px solid var(--border)">
+          <span style="width:24px;color:var(--ink4)">#</span><span style="width:60px;color:var(--ink4)">From</span><span style="width:60px;color:var(--ink4)">To</span><span style="width:60px;color:var(--ink4)">Type</span><span style="flex:1;color:var(--ink4)">Payload</span>
+        </div>
+        ${msgBus.map((m,i)=>`<div style="display:flex;padding:3px 8px;border-bottom:1px solid var(--border)">
+          <span style="width:24px;color:var(--ink4)">${i+1}</span><span style="width:60px;color:var(--orange);font-weight:700">${m.from}</span><span style="width:60px;color:var(--blue)">${m.to}</span><span style="width:60px;color:var(--purple)">${m.type}</span><span style="flex:1;color:var(--ink3)">${JSON.stringify(m.payload).slice(0,60)}</span>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  // Summary cards
+  const statR=toolCallLog.find(t=>t.name==='compute_stats')?.result;
+  const anomR=toolCallLog.find(t=>t.name==='detect_anomalies')?.result;
+  const distR=toolCallLog.find(t=>t.name==='category_distribution')?.result;
+  const missR=toolCallLog.find(t=>t.name==='missing_report')?.result;
+  const cards=[];
+  if(statR&&!statR.error){cards.push({v:fmtN(statR.sum),l:statR.col+'总计',s:'均值'+fmtN(statR.mean),c:''});cards.push({v:fmtN(statR.max),l:'最大值',s:'最小'+fmtN(statR.min),c:'b'})}
+  if(distR&&!distR.error)cards.push({v:distR.unique,l:distR.col+'类别',s:'集中度'+distR.concentration+'%',c:'g'});
+  if(anomR&&!anomR.error)cards.push({v:anomR.anomaly_count,l:'异常值',s:anomR.anomaly_pct+'%',c:'p'});
+  if(missR&&missR.colsWithMissing>0)cards.push({v:missR.colsWithMissing,l:'缺失列',s:missR.report[0]?.col+' '+missR.report[0]?.pct+'%',c:''});
+  if(cards.length)html+=`<div><div class="sec-title">核心指标</div><div class="sum-grid">${cards.map(c=>`<div class="sum-card ${c.c}"><div class="sum-val">${c.v}</div><div class="sum-lbl">${c.l}</div><div class="sum-sub">${c.s}</div></div>`).join('')}</div></div>`;
+
+  if(sumTxt)html+=`<div><div class="sec-title">执行摘要</div><div style="padding:10px;background:var(--paper2);border:1px solid var(--border);font-size:11px;line-height:1.7;color:var(--ink2)">${sumTxt}</div></div>`;
+
+  // Tool timeline
+  if(toolCallLog.length)html+=`<div><div class="sec-title">工具调用 · ${toolCallLog.length}次</div>
+    <div class="tc-timeline">
+      <div class="tc-row" style="background:var(--paper3)"><div class="tc-step">#</div><div class="tc-tool" style="color:var(--ink4)">工具</div><div class="tc-args" style="color:var(--ink4)">参数</div><div class="tc-res" style="color:var(--ink4)">结果</div></div>
+      ${toolCallLog.map((t,i)=>`<div class="tc-row"><div class="tc-step">${i+1}</div><div class="tc-tool">${t.name}</div><div class="tc-args">${JSON.stringify(t.args).slice(0,60)}</div><div class="tc-res">${JSON.stringify(t.result).slice(0,80)}</div></div>`).join('')}
+    </div></div>`;
+
+  // Charts
+  if(vizPlan?.charts?.length){
+    html+=`<div><div class="sec-title">可视化</div><div class="charts-grid">${vizPlan.charts.map((c,i)=>`<div class="chart-card"><div class="chart-title">${c.title||c.colY}</div><div class="chart-wrap"><canvas id="ch${i}"></canvas></div></div>`).join('')}</div></div>`;
+  }
+
+  // Insights
+  if(insights.insights?.length){
+    const tm={trend:'趋势',anomaly:'异常',pattern:'规律'};
+    html+=`<div><div class="sec-title">洞察</div><div class="ins-list">${insights.insights.slice(0,4).map(ins=>`<div class="ins-item"><div><span class="ins-type ${ins.type||'pattern'}">${tm[ins.type]||ins.type}</span><div class="ins-conf">${{high:'高',medium:'中',low:'低'}[ins.confidence]||''}</div></div><div><div class="ins-txt">${ins.finding||''}</div><div class="ins-ev">依据：${ins.evidence||''}</div></div></div>`).join('')}</div></div>`;
+  }
+
+  // Findings
+  if(finLines.length)html+=`<div><div class="sec-title">关键发现</div><div class="ins-list">${finLines.slice(0,3).map(l=>`<div class="ins-item"><span class="ins-type pattern">发现</span><div class="ins-txt">${l.replace(/^[\d.\-*•①②③]\s*/,'')}</div></div>`).join('')}</div></div>`;
+
+  // Actions
+  if(actLines.length)html+=`<div><div class="sec-title">行动建议</div><div class="act-list">${actLines.slice(0,3).map((l,i)=>`<div class="act-item ${['','p2','p3'][i]}"><div class="act-pri">${['P1','P2','P3'][i]}</div><div class="act-txt">${l.replace(/^P[123][：:.\s]*/i,'').replace(/^[\d.\-*•]\s*/,'')}</div></div>`).join('')}</div></div>`;
+
+  // QA
+  const qc=qa?.pass?'pass':((qa?.score||0)>=5?'warn':'fail');
+  html+=`<div><div class="sec-title">质检${healRounds>0?' · 自愈'+healRounds+'轮':''}</div><div class="qa-box ${qc}">${qa?.pass?'✓ 通过':'⚠ 有保留'} · ${qa?.score||0}/10${retried?' · 已自愈':''} · ${qa?.reason||''}</div></div>`;
+
+  // Memory
+  html+=`<div><div class="sec-title">记忆轨迹 (${sharedMemory.length})</div><div style="font-family:var(--mono);font-size:7px;color:var(--ink3);line-height:1.6;padding:6px;background:var(--paper2);border:1px solid var(--border);max-height:80px;overflow-y:auto">${sharedMemory.map(e=>`<div><b>${e.agent}</b>→${e.key}:${String(JSON.stringify(e.value)).slice(0,50)}</div>`).join('')}</div></div>`;
+
+  html+=`<div class="exp-bar"><button class="exp-btn pri" onclick="doExport()">⬇ Markdown</button><button class="exp-btn" onclick="navigator.clipboard.writeText(document.getElementById('reportView').innerText)">复制</button></div>`;
+
+  el.innerHTML=html;el.classList.add('show');
+  window._exp={reportText,insights,toolCallLog,sharedMemory};
+  if(vizPlan?.charts?.length)setTimeout(()=>renderCharts(vizPlan.charts),60);
+}
+
+function keyQ(p){return p?.key_questions?.length?`<span class="react-badge" style="background:var(--accent-pale);color:var(--accent);border-color:var(--accent)">❓ ${p.key_questions.join(' · ')}</span>`:''}
+function complexityB(p){return p?.complexity?`<span class="react-badge" style="background:var(--cyan-pale);color:var(--cyan);border-color:var(--cyan)">⚡ ${p.complexity}</span>`:''}
+
+function renderCharts(chartDefs){
+  const P=['rgba(200,65,10,.82)','rgba(26,79,160,.82)','rgba(26,102,64,.82)','rgba(107,45,139,.82)','rgba(184,96,0,.82)'];
+  chartDefs.forEach((c,i)=>{
+    const canvas=document.getElementById('ch'+i);if(!canvas)return;
+    const type=['bar','line','pie','doughnut'].includes(c.type)?c.type:'bar';
+    const isP=type==='pie'||type==='doughnut';
+    let labels=[],data=[];
+    try{
+      if(c.colX&&dType(c.colX)==='str'){
+        const f={};rows.forEach(r=>{const k=r[c.colX];if(!k)return;const v=safeNum(r[c.colY]);if(!f[k])f[k]={s:0,n:0};if(v!==null){f[k].s+=v;f[k].n++}else f[k].n++});
+        const s=Object.entries(f).sort((a,b)=>b[1].s-a[1].s).slice(0,8);
+        labels=s.map(e=>e[0]);data=s.map(e=>c.aggregation==='avg'?+(e[1].s/(e[1].n||1)).toFixed(2):e[1].s||e[1].n);
+      }else if(c.colY&&dType(c.colY)==='num'){
+        const pts=rows.slice(0,20).map((r,idx)=>({l:c.colX?r[c.colX]||('R'+(idx+1)):'R'+(idx+1),v:safeNum(r[c.colY])})).filter(p=>p.v!==null);
+        labels=pts.map(p=>p.l);data=pts.map(p=>p.v);
+      }else{
+        const f={};rows.forEach(r=>{const v=r[c.colY];if(v)f[v]=(f[v]||0)+1});
+        const s=Object.entries(f).sort((a,b)=>b[1]-a[1]).slice(0,8);
+        labels=s.map(e=>e[0]);data=s.map(e=>e[1]);
+      }
+    }catch(e){return}
+    if(!labels.length||!data.length)return;
+    charts.push(new Chart(canvas,{type,data:{labels,datasets:[{label:c.colY,data,backgroundColor:isP?P.slice(0,labels.length):P[0],borderColor:isP?P.slice(0,labels.length):'rgba(200,65,10,1)',borderWidth:isP?0:1.5,tension:.3,fill:false,pointRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:isP,labels:{font:{family:'Space Mono',size:8},color:'#5a5a5a',boxWidth:8}},tooltip:{backgroundColor:'#0d0d0d',titleFont:{family:'Space Mono',size:8},bodyFont:{family:'Space Mono',size:8},padding:8}},scales:isP?{}:{x:{grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{family:'Space Mono',size:7},color:'#9a9a9a',maxRotation:45}},y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{family:'Space Mono',size:7},color:'#9a9a9a'}}}}}));
+  });
+}
+
+function fmtN(n){if(n==null)return'—';if(Math.abs(n)>=1e6)return(n/1e6).toFixed(1)+'M';if(Math.abs(n)>=1e3)return(n/1e3).toFixed(1)+'K';return String(n)}
+function showErr(msg){const e=document.getElementById('errMsg');e.textContent=msg;e.classList.add('show')}
+function doExport(){const d=window._exp;if(!d)return;const md=`# 数据分析报告\n\n${new Date().toLocaleString()}\n\n---\n\n${d.reportText}\n\n---\n\n## 记忆\n${d.sharedMemory.map(e=>`- **${e.agent}**→${e.key}`).join('\n')}\n\n## 工具\n${d.toolCallLog.map((t,i)=>`${i+1}.${t.name}→${JSON.stringify(t.result).slice(0,100)}`).join('\n')}`;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown;charset=utf-8'}));a.download='报告_'+Date.now()+'.md';a.click()}
+
+renderToolList();
+</script>
+</body>
+</html>
